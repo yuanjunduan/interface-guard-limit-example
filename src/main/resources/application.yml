@@ -1,0 +1,91 @@
+server:
+  port: 8080
+
+spring:
+  redis:
+    host: localhost
+    port: 6379
+    database: 10
+    # 如果 Redis 未启用，限流会自动降级为本地模式
+# 接口防护组件配置
+interface:
+  guard:
+    enabled: true
+    global-qps: 1000
+    redis-key-prefix: "guard:demo:"
+    # 全局黑名单
+    blacklist:
+      - "192.168.1.200"
+      - "10.0.0.100"
+    # 全局白名单（为空表示允许所有）
+    whitelist: []
+    # 熔断配置
+    circuit-breaker:
+      enabled: true
+      failure-rate-threshold: 50
+      wait-duration-in-open-state: 60000
+      sliding-window-size: 100
+      minimum-number-of-calls: 10
+    # 限流降级配置（Redis 异常时的兜底方案）
+    rate-limit-fallback:
+      enabled: true          # 是否启用降级
+      fallback-qps: 100      # 降级后的 QPS 限制
+      log-fallback: true     # 是否记录降级日志
+    # 集群配置（可选，用于多实例共享状态）
+    cluster:
+      enabled: false                    # 是否启用集群模式
+      circuit-breaker-redis: false      # 熔断器状态是否使用 Redis 存储
+      ip-list-redis: false              # IP 黑白名单是否使用 Redis 存储
+      ip-list-local-cache-seconds: 60   # IP 列表本地缓存时间（秒）
+
+# YAML 配置方式限流规则（无注解方式）
+    rate-limit-rules:
+      # 6.1 短信发送接口 - YAML 配置
+      - pattern: /api/yaml/sms/**
+        qps: 1
+        window: 1
+        window-unit: minutes
+        scope: ip
+        message: "YAML配置：短信发送过于频繁"
+      
+      # 6.2 登录接口 - YAML 配置
+      - pattern: /api/yaml/login/**
+        qps: 5
+        window: 1
+        window-unit: minutes
+        scope: ip
+        algorithm: sliding_window
+        message: "YAML配置：登录尝试过于频繁"
+      
+      # 6.3 文件上传 - YAML 配置
+      - pattern: /api/yaml/upload/**
+        qps: 10
+        window: 1
+        window-unit: hours
+        scope: user
+        message: "YAML配置：今日上传次数已用完"
+
+# SpringDoc OpenAPI 配置
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: 'default'
+      paths-to-match: '/**'
+      packages-to-scan: com.example.demo.controller
+
+# Knife4j 配置
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+    swagger-model-name: 实体类列表
+
+# 日志配置
+logging:
+  level:
+    com.example.guard: DEBUG
